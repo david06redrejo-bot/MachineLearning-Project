@@ -250,13 +250,22 @@ Raw motorsport telemetry and archival tables contain subtle data-quality traps t
 
 ## Cell 5 (Code) — Relational Join, Domain Scrubbing & Season-by-Season Audit
 
-> **Detailed Explanation:**  
-> This cell executes the complete relational assembly and domain scrubbing directly in readable pandas code:
-> - **`parse_lap_time_to_ms(value)`**: Converts qualifying time strings (`"1:26.572"` or `"58.312"`) into numeric milliseconds so pace gaps to pole and vs. teammate can be computed quantitatively.
-> - **`classify_status(status_text)`**: Groups all 139 Ergast finish status texts into four clean categories: `"finished"` (including `"+1 Lap"`, `"+2 Laps"`, etc.), `"incident_dnf"` (crashes/collisions/spins), `"dns_dnq_dsq"` (excluded/withdrawn/disqualified), and `"mechanical_dnf"` (all remaining reliability failures such as engine, gearbox, brakes, hydraulics). Used strictly for shifted *prior* race reliability features and post-hoc error analysis in Follow-up #2.
-> - **Qualifying Deduplication:** Sorts by `qualy_pos_raw` and drops duplicate `(raceId, driverId)` rows before left-joining onto `results` so row cardinality never inflates. Computes `best_q_ms = min(q1_ms, q2_ms, q3_ms)` and `reached_q3`.
-> - **1995+ History Window:** Retains `1995–2009` temporarily in `base_df` purely so early `2010` rounds have valid prior driver/circuit histories; all modeling rows are later restricted to `year >= 2010`.
-> - **Domain Fixes:** Canonicalizes `constructor_lineage`, computes `n_entries` per race, fixes `grid == 0` $\rightarrow$ `n_entries + 1` in `grid_clean` with `is_pit_lane_start`, defines `top10 = (positionOrder <= 10)` and `modern_points_equiv`, and quantifies the exact raw vs. scrubbed baseline improvement (`76.03% -> 76.91%`, `+0.89 pp`) alongside the `2010–2024` season summary table.
+> **Step-by-Step Explanation (Simple Version):**
+> 1. **Two tiny helper functions:**
+>    - `parse_lap_time_to_ms(value)`: Turns text lap times like `"1:26.572"` into numbers (milliseconds) so we can measure how fast a driver qualified.
+>    - `classify_status(status_text)`: Groups race outcomes into 4 simple buckets (`"finished"`, `"incident_dnf"` for crashes, `"dns_dnq_dsq"` for non-starts/disqualifications, and `"mechanical_dnf"` for car breakdowns).
+> 2. **Clean up each table before joining:**
+>    - Picks only the useful columns from `races`, `circuits`, `drivers`, `constructors`, and `qualifying`.
+>    - In `qualifying`, removes any duplicate `(raceId, driverId)` rows, converts `q1`/`q2`/`q3` to milliseconds, finds each driver's fastest lap (`best_q_ms`), and marks whether they reached Q3 (`reached_q3`).
+> 3. **Merge everything into one table (`base_df`):**
+>    - Starts from `results` (one row per driver per race) and attaches race info, circuit info, driver info, constructor info, finish status, and qualifying results.
+>    - Keeps races from **1995 onward** (so 2010 has past history to warm-start rolling averages) and sorts everything in strict chronological order.
+> 4. **Fix F1 data bugs:**
+>    - **Team rebrands (`constructor_lineage`):** Links renamed teams together (e.g., *Sauber ↔ Alfa Romeo ↔ Kick Sauber*) so their past form doesn't reset to zero.
+>    - **Pit-lane starts (`grid == 0`):** Moves `grid == 0` to the back of the grid (`n_entries + 1`) in `grid_clean` and flags it with `is_pit_lane_start`, so the model doesn't mistake pit-lane starters for pole position.
+>    - **Target & outcome columns:** Creates `top10` (`1` if `positionOrder <= 10`, else `0`), `modern_points_equiv` (unified 25-18-...-1 points), `positions_gained`, and DNF flags (used only from *past* races, never the current race).
+> 5. **Check the 2010–2024 numbers:**
+>    - Filters to `year >= 2010` (`mod_base`), prints how fixing `grid == 0` lifts `grid <= 10` baseline accuracy from **76.03% to 76.91% (+0.89 pp)**, and displays the season-by-season summary table (`season_df`).
 
 ```python
 # Small, readable domain parsing helpers
@@ -479,36 +488,65 @@ df = base_df.copy()
 # GROUP A — Qualifying & Grid Context (8 features, 100% Saturday / pre-race)
 # Note: `grid_clean` and `is_pit_lane_start` were already created in Cell 5.
 # ==============================================================================
+# GROUP A — Qualifying & Grid Context (8 features, 100% Saturday / pre-race)
+# Note: Features [A1/8] `grid_clean` and [A2/8] `is_pit_lane_start` were already
+# created in Cell 5:
+#   - [A1/8] `grid_clean`:
+#     WHAT: Driver's actual starting grid position (1 = pole, ..., n_entries + 1 = pit lane).
+#     HOW: Maps raw grid == 0 -> n_entries + 1; keeps grid >= 1 unchanged.
+#     WHY: Prevents pit-lane starters from being falsely treated as pole position.
+#   - [A2/8] `is_pit_lane_start`:
+#     WHAT: Binary 0/1 flag indicating whether the driver started from the pit lane.
+#     HOW: (grid == 0).astype(int).
+#     WHY: Starting from pit lane carries distinct Lap-1 traffic and strategy risk.
+# ==============================================================================
 
-# 1) Field-size normalized starting position in [0.0, 1.0+] (0 = pole, ~1.0 = back of grid)
+# [A3/8] `grid_pct`:
+# WHAT: Normalized starting grid position from 0.0 (pole) to ~1.0 (back of grid).
+# HOW: (grid_clean - 1) / (n_entries - 1).
+# WHY: Makes starting P10 on a 20-car grid comparable to P10 on a 24-car grid (2010-2012).
 df["grid_pct"] = (df["grid_clean"] - 1.0) / np.maximum(df["n_entries"] - 1.0, 1.0)
 
-# 2) Saturday qualifying rank; fall back to scrubbed grid_clean for the 24 entries missing qualifying rows
+# [A4/8] `qualy_pos`:
+# WHAT: Driver's Saturday qualifying classification rank (1 = fastest in qualifying).
+# HOW: Raw Saturday qualifying rank, falling back to grid_clean for the 24 missing rows.
+# WHY: Captures true one-lap car+driver pace before Sunday grid penalties are applied.
 df["qualy_pos"] = df["qualy_pos_raw"].fillna(df["grid_clean"]).astype(float)
 
-# 3) Non-negative grid penalty places lost between qualifying and Sunday grid (avoids exact rank deficiency)
+# [A5/8] `grid_penalty_drop`:
+# WHAT: Number of grid places lost between Saturday qualifying and Sunday's starting grid.
+# HOW: max(0, grid_clean - qualy_pos).
+# WHY: Isolates engine/gearbox/sprint penalties without creating exact linear collinearity
+# (rank deficiency) with grid_clean and qualy_pos.
 df["grid_penalty_drop"] = np.maximum(0.0, df["grid_clean"] - df["qualy_pos"])
 
-# 4) Whether driver reached Q3 shootout (fill missing qualifying rows with 0)
+# [A6/8] `reached_q3`:
+# WHAT: Binary 0/1 indicator of whether the driver reached the Q3 top-10 qualifying shootout.
+# HOW: 1 if Q3 lap time is present, else 0.
+# WHY: Making Q3 separates genuine front-running pace from Q1/Q2 eliminations.
 df["reached_q3"] = df["reached_q3"].fillna(0).astype(float)
 
-# 5) Scale-invariant percentage pace deficit relative to Saturday pole position inside each Grand Prix
+# [A7/8] `qualy_gap_to_pole_pct`:
+# WHAT: Percentage lap-time deficit behind Saturday's pole-sitter (0.0% = pole).
+# HOW: (best_q_ms - pole_ms) / pole_ms * 100, clipped to [0, 12]%.
+# WHY: Percentage deficit is scale-invariant across short (65s) and long (105s) tracks;
+# NaNs (86 missing times) are kept for strictly within-fold median imputation in CV.
 pole_ms = df.groupby("raceId")["best_q_ms"].transform("min")
-# Clip extreme 107% / wet-session gaps at +12%, while preserving NaNs for strict within-fold CV imputation
 df["qualy_gap_to_pole_pct"] = ((df["best_q_ms"] - pole_ms) / pole_ms * 100.0).clip(0.0, 12.0)
 
-# 6) Pure Saturday pace delta vs teammate(s) in the exact same race & car
+# [A8/8] `qualy_delta_teammate_pct`:
+# WHAT: Qualifying pace difference (%) vs. the driver's teammate in the exact same car (negative = faster).
+# HOW: Driver's qualy_gap_to_pole_pct minus teammate's mean gap, clipped to [-5, 5]% (0.0 if single-car/missing).
+# WHY: Cancels out car performance to measure pure Saturday driver execution vs. identical machinery.
 team_grp = df.groupby(["raceId", "constructorId"])["qualy_gap_to_pole_pct"]
 team_sum = team_grp.transform("sum")
 team_cnt = team_grp.transform("count")
 has_teammate = (team_cnt >= 2) & df["qualy_gap_to_pole_pct"].notna()
-# Subtract the driver's own gap from the team sum so teammate_mean excludes the driver themselves
 teammate_mean = np.where(
     has_teammate,
     (team_sum - df["qualy_gap_to_pole_pct"]) / np.maximum(team_cnt - 1, 1),
     np.nan,
 )
-# Negative delta = faster than teammate; fill single-car / missing-time entries with neutral 0.0
 df["qualy_delta_teammate_pct"] = (df["qualy_gap_to_pole_pct"] - teammate_mean).clip(-5.0, 5.0).fillna(0.0)
 
 
@@ -532,26 +570,45 @@ const_race = (
 )
 gc = const_race.groupby("constructor_lineage", sort=False)
 
-# Constructor Top-10 rate over last 5 races, Empirical-Bayes smoothed toward prior p0=0.50 (m=2)
+# [B1/11] `const_roll5_top10_rate`:
+# WHAT: Team's share of cars finishing in the Top-10 over its last 5 Grands Prix.
+# HOW: Rolling 5-race sum of team Top-10s / entries (shifted by 1), smoothed with prior p0=0.50 (m=2).
+# WHY: Measures recent team reliability + points-scoring consistency without extreme 0/1 swings early on.
 r5_top10 = gc["team_top10_sum"].transform(lambda s: s.shift(1).rolling(5, min_periods=1).sum()).fillna(0.0)
 r5_entries = gc["team_entries"].transform(lambda s: s.shift(1).rolling(5, min_periods=1).sum()).fillna(0.0)
 const_race["const_roll5_top10_rate"] = (r5_top10 + 2.0 * 0.50) / (r5_entries + 2.0)
 
-# Constructor rolling 5-race average points/car (NaN only for a team's very first race; imputed in CV)
+# [B2/11] `const_roll5_pts_per_car`:
+# WHAT: Team's average modern points scored per car over its last 5 Grands Prix.
+# HOW: Rolling 5-race mean of modern_points_equiv per car (shifted by 1).
+# WHY: Captures recent car pace weighted toward podium/front-running finishes (25-18-15... scale).
 const_race["const_roll5_pts_per_car"] = gc["team_pts_mean"].transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())
 
-# Short-term (3-race) vs long-term (10-race) pace difference captures recent car upgrade momentum
+# [B3/11] `const_roll10_avg_pos`:
+# WHAT: Team's average finishing position across both cars over its last 10 Grands Prix.
+# HOW: Rolling 10-race mean of team_pos_mean (shifted by 1).
+# WHY: Longer-horizon baseline of car competitiveness that dampens single-race DNF noise.
+# [B4/11] `const_momentum_delta`:
+# WHAT: Recent points trend comparing the last 3 races against the last 10 races (positive = improving).
+# HOW: 3-race rolling pts/car minus 10-race rolling pts/car (shifted by 1).
+# WHY: Detects whether a team is currently improving (recent upgrades) or fading relative to its 10-race trend.
 r3_pts = gc["team_pts_mean"].transform(lambda s: s.shift(1).rolling(3, min_periods=1).mean())
 r10_pts = gc["team_pts_mean"].transform(lambda s: s.shift(1).rolling(10, min_periods=1).mean())
 const_race["const_roll10_avg_pos"] = gc["team_pos_mean"].transform(lambda s: s.shift(1).rolling(10, min_periods=1).mean())
 const_race["const_momentum_delta"] = (r3_pts - r10_pts).fillna(0.0)
 
-# Constructor mechanical DNF rate over last 10 races, smoothed toward prior p0=0.10 (m=2)
+# [B5/11] `const_roll10_mech_dnf_rate`:
+# WHAT: Team's mechanical retirement rate per car entry over its last 10 Grands Prix.
+# HOW: Rolling 10-race mechanical DNF rate (shifted by 1), smoothed with prior p0=0.10 (m=2).
+# WHY: Captures car unreliability risk (power-unit/gearbox/brake fragility) entering the weekend.
 r10_mech = gc["team_mech_dnf_sum"].transform(lambda s: s.shift(1).rolling(10, min_periods=1).sum()).fillna(0.0)
 r10_entries = gc["team_entries"].transform(lambda s: s.shift(1).rolling(10, min_periods=1).sum()).fillna(0.0)
 const_race["const_roll10_mech_dnf_rate"] = (r10_mech + 2.0 * 0.10) / (r10_entries + 2.0)
 
-# Current-season cumulative constructor pts/car entering round r (at Round 1, falls back to prior-season 5-race pace)
+# [B6/11] `const_season_pts_per_race`:
+# WHAT: Team's average points per car so far in the current season before this round.
+# HOW: Expanding mean of team pts/car within the current season (shifted by 1), falling back to const_roll5_pts_per_car at Round 1.
+# WHY: Reflects current-year regulation car strength once the season is underway.
 gs = const_race.groupby(["constructor_lineage", "year"], sort=False)
 const_race["const_season_pts_per_race"] = (
     gs["team_pts_mean"].transform(lambda s: s.shift(1).expanding().mean())
@@ -572,21 +629,38 @@ df = df.merge(
 df = df.sort_values(["driverId", "year", "round", "raceId"]).reset_index(drop=True)
 gd = df.groupby("driverId", sort=False)
 
-# Driver Top-10 rate over last 5 races, smoothed toward p0=0.50 (m=2)
+# [B7/11] `drv_roll5_top10_rate`:
+# WHAT: Driver's personal Top-10 finish rate over their last 5 starts.
+# HOW: Driver's rolling 5-race Top-10 rate (shifted by 1), smoothed with prior p0=0.50 (m=2).
+# WHY: Captures driver's own recent points-scoring streak independent of car changes.
 d_r5_top10 = gd["top10"].transform(lambda s: s.shift(1).rolling(5, min_periods=1).sum()).fillna(0.0)
 d_r5_cnt = gd["top10"].transform(lambda s: s.shift(1).rolling(5, min_periods=1).count()).fillna(0.0)
 df["drv_roll5_top10_rate"] = (d_r5_top10 + 2.0 * 0.50) / (d_r5_cnt + 2.0)
 
-# Driver 5-race average finishing rank (NaN on debut -> imputed inside CV) and average positions gained (racecraft)
+# [B8/11] `drv_roll5_avg_pos`:
+# WHAT: Driver's average finishing position over their last 5 starts.
+# HOW: Driver's rolling 5-race mean finishing position (shifted by 1).
+# WHY: Smoothly summarizes recent Sunday race results (NaN on career debut -> imputed inside CV).
 df["drv_roll5_avg_pos"] = gd["positionOrder"].transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean())
+
+# [B9/11] `drv_roll5_pos_gained`:
+# WHAT: Average net positions gained (or lost) from grid to finish over the driver's last 5 starts.
+# HOW: Driver's rolling 5-race mean (grid_clean - positionOrder), shifted by 1.
+# WHY: Measures Sunday racecraft/overtaking ability vs. Saturday qualifying.
 df["drv_roll5_pos_gained"] = gd["positions_gained"].transform(lambda s: s.shift(1).rolling(5, min_periods=1).mean()).fillna(0.0)
 
-# Driver overall DNF rate over last 10 starts, smoothed toward p0=0.15 (m=2)
+# [B10/11] `drv_roll10_dnf_rate`:
+# WHAT: Driver's overall retirement (DNF) rate over their last 10 starts.
+# HOW: Driver's rolling 10-race overall DNF rate (shifted by 1), smoothed with prior p0=0.15 (m=2).
+# WHY: Captures recent retirement propensity (both crashes and car failures).
 d_r10_dnf = gd["is_dnf"].transform(lambda s: s.shift(1).rolling(10, min_periods=1).sum()).fillna(0.0)
 d_r10_cnt = gd["is_dnf"].transform(lambda s: s.shift(1).rolling(10, min_periods=1).count()).fillna(0.0)
 df["drv_roll10_dnf_rate"] = (d_r10_dnf + 2.0 * 0.15) / (d_r10_cnt + 2.0)
 
-# Exact prior career starts across the full 1950+ Ergast archive (cumcount = 0 on career debut, 1 on 2nd start, etc.)
+# [B11/11] `drv_career_starts_log`:
+# WHAT: Log-transformed count of F1 races the driver has started prior to this race.
+# HOW: log(1 + prior career starts across the full 1950+ Ergast archive).
+# WHY: Separates rookies (higher mistake/DNF risk) from seasoned veterans with diminishing returns at high counts.
 all_starts = (
     tables["results"][["raceId", "driverId"]]
     .merge(tables["races"][["raceId", "year", "round"]], on="raceId", how="inner")
@@ -595,7 +669,6 @@ all_starts = (
 )
 all_starts["_prior_career_starts"] = all_starts.groupby("driverId").cumcount()
 df = df.merge(all_starts[["raceId", "driverId", "_prior_career_starts"]], on=["raceId", "driverId"], how="left")
-# Log(1 + starts) compresses right-skewed veteran experience (0..400+ starts) smoothly
 df["drv_career_starts_log"] = np.log1p(df["_prior_career_starts"].fillna(0.0).astype(float))
 df = df.drop(columns=["_prior_career_starts"])
 
@@ -626,10 +699,25 @@ Computed Group A (8 features) and Group B (11 features).
 # GROUP C — Historical Track & Circuit Characteristics (7 features, strictly prior)
 # ==============================================================================
 
-# 1) Static geography: log circuit altitude (clips rare negative/below-sea-level Baku values at 0)
+# [C1/7] `circuit_alt_log`:
+# WHAT: Log-transformed circuit elevation above sea level (in meters).
+# HOW: log(1 + max(0, alt)).
+# WHY: Captures physical elevation (e.g., Mexico City ~2,200m) which stresses engine cooling and turbo efficiency.
 df["circuit_alt_log"] = np.log1p(np.clip(df["alt"].fillna(0.0).astype(float), 0.0, None))
 
-# 2) Race-level circuit metrics aggregated per Grand Prix, then shifted by 1 race per circuitId
+# 2) Race-level circuit metrics aggregated per Grand Prix, then shifted by 1 race per circuitId:
+#   - [C2/7] `circuit_hist_grid_corr`:
+#     WHAT: Historical correlation between starting grid and finish order at this circuit.
+#     HOW: Expanding prior Spearman corr(grid, finish), smoothed with prior 0.65 (m=2).
+#     WHY: Measures overtaking difficulty (high at Monaco/Barcelona, lower at Baku/Spa).
+#   - [C3/7] `circuit_hist_attrition_rate`:
+#     WHAT: Historical average DNF/retirement rate per race at this circuit.
+#     HOW: Expanding prior race DNF rate, smoothed with prior 0.18 (m=2).
+#     WHY: Street/high-speed tracks with frequent safety cars/DNFs create more midfield upsets.
+#   - [C4/7] `circuit_hist_top10_retention`:
+#     WHAT: Historical fraction of Top-10 starters (P1-P10) who still finish Top-10 at this circuit.
+#     HOW: Expanding prior share of P1-P10 starters finishing Top-10, smoothed with prior 0.75 (m=2).
+#     WHY: Directly quantifies how "sticky" a Top-10 grid slot is at that specific circuit.
 race_records = []
 for (cid, yr, rnd, rid), grp in df.groupby(["circuitId", "year", "round", "raceId"], sort=True):
     g_vals, f_vals = grp["grid_clean"], grp["positionOrder"]
@@ -668,11 +756,22 @@ df = df.merge(
 # 3) Driver-at-circuit prior visits & Empirical-Bayes-shrunk Top-10 rate (m=3, p0=0.50)
 df = df.sort_values(["driverId", "circuitId", "year", "round", "raceId"]).reset_index(drop=True)
 g_dc = df.groupby(["driverId", "circuitId"], sort=False)
-df["drv_circuit_prior_starts"] = g_dc.cumcount().astype(float)  # Strictly prior starts at this circuit
+# [C5/7] `drv_circuit_prior_starts`:
+# WHAT: Number of times the driver has previously raced at this exact circuit.
+# HOW: cumcount() per (driverId, circuitId).
+# WHY: Measures driver familiarity and experience at that specific track.
+df["drv_circuit_prior_starts"] = g_dc.cumcount().astype(float)
+# [C6/7] `drv_circuit_hist_top10_rate`:
+# WHAT: Driver's historical Top-10 finish rate at this exact circuit prior to today's race.
+# HOW: Shifted cumulative Top-10s at circuit, smoothed with prior p0=0.50 (m=3).
+# WHY: Captures whether a driver historically excels or struggles at this specific circuit.
 prior_dc_top10 = g_dc["top10"].transform(lambda s: s.shift(1).cumsum()).fillna(0.0)
 df["drv_circuit_hist_top10_rate"] = (prior_dc_top10 + 3.0 * 0.50) / (df["drv_circuit_prior_starts"] + 3.0)
 
-# 4) Constructor-lineage-at-circuit prior Top-10 rate (race-level aggregation -> shift(1) -> cumsum; m=4, p0=0.50)
+# 4) [C7/7] `const_circuit_hist_top10_rate`:
+# WHAT: Constructor's historical Top-10 finish rate at this exact circuit prior to today's race.
+# HOW: Aggregated to (constructor_lineage, circuitId, raceId) first, then shift(1).cumsum() with prior p0=0.50 (m=4).
+# WHY: Captures historical team-track affinity (e.g., high-downforce vs. low-drag tracks) without teammate leakage.
 cc_race = (
     df.groupby(["constructor_lineage", "circuitId", "year", "round", "raceId"], as_index=False)
     .agg(cc_entries=("driverId", "count"), cc_top10_sum=("top10", "sum"))
