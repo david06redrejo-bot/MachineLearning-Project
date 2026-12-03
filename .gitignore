@@ -80,14 +80,12 @@ machine_learning_project_guide.md
 *.fdb_latexmk
 *.synctex.gz
 
-# Follow-up #2 & Final Delivery (kept locally, excluded from git)
+# Follow-up #2, Final Delivery, Reports & Models (kept locally, excluded from git)
 notebooks/01_followup1_obtain_scrub_explore_explained.md
 notebooks/02_followup2_model_interpret.ipynb
 src/models.py
 src/evaluation.py
-reports/followup2/
-reports/figures/followup2/
-reports/metrics/followup2_*
-reports/final_presentation.*
-reports/final_report.*
-reports/autoevaluation_template.md
+reports/
+models/
+reports/final_presentation.pdf
+reports/final_presentation.html
