@@ -52,11 +52,6 @@ venv.bak/
 .DS_Store
 Thumbs.db
 
-# Large Data & Datasets (keep directories structured, avoid tracking large data files)
-data/raw/*
-!data/raw/.gitkeep
-data/processed/*
-!data/processed/.gitkeep
 
 # Trained Model Artifacts & weights
 models/*.pkl
@@ -89,3 +84,4 @@ reports/
 models/
 reports/final_presentation.pdf
 reports/final_presentation.html
+run_all.py

@@ -1,0 +1,282 @@
+{
+  "raw_tables": {
+    "circuits": {
+      "rows": 77,
+      "cols": 9,
+      "missing_cells": 0
+    },
+    "constructors": {
+      "rows": 212,
+      "cols": 5,
+      "missing_cells": 0
+    },
+    "constructor_results": {
+      "rows": 12625,
+      "cols": 5,
+      "missing_cells": 12608
+    },
+    "constructor_standings": {
+      "rows": 13391,
+      "cols": 7,
+      "missing_cells": 0
+    },
+    "drivers": {
+      "rows": 861,
+      "cols": 9,
+      "missing_cells": 1559
+    },
+    "driver_standings": {
+      "rows": 34863,
+      "cols": 7,
+      "missing_cells": 0
+    },
+    "qualifying": {
+      "rows": 10494,
+      "cols": 9,
+      "missing_cells": 11668
+    },
+    "races": {
+      "rows": 1125,
+      "cols": 18,
+      "missing_cells": 11349
+    },
+    "results": {
+      "rows": 26759,
+      "cols": 18,
+      "missing_cells": 122887
+    },
+    "seasons": {
+      "rows": 75,
+      "cols": 2,
+      "missing_cells": 0
+    },
+    "sprint_results": {
+      "rows": 360,
+      "cols": 16,
+      "missing_cells": 73
+    },
+    "status": {
+      "rows": 139,
+      "cols": 2,
+      "missing_cells": 0
+    }
+  },
+  "full_span_years": [
+    1950,
+    2024
+  ],
+  "modeling_span_years": [
+    2010,
+    2024
+  ],
+  "modeling_rows": 6436,
+  "modeling_races": 305,
+  "modeling_drivers": 80,
+  "modeling_constructors_raw": 23,
+  "modeling_constructor_lineages": 13,
+  "modeling_circuits": 35,
+  "target_positive_rate": 0.47389683032939717,
+  "target_discrepancy_posOrder_vs_points": 0,
+  "scrubbing_findings": {
+    "grid_zero_entries": 85,
+    "grid_zero_top10_finishes": 14,
+    "missing_qualifying_rows": 24,
+    "missing_best_q_ms": 86,
+    "missing_circuit_alt": 0,
+    "raw_grid_le_10_accuracy": 0.7602548166563082,
+    "scrubbed_grid_le_10_accuracy": 0.7691112492231199,
+    "scrubbing_baseline_gain_pp": 0.8856432566811678,
+    "status_breakdown": {
+      "finished": 5280,
+      "mechanical_dnf": 664,
+      "incident_dnf": 454,
+      "dns_dnq_dsq": 38
+    }
+  },
+  "scoring_eras": [
+    {
+      "era": "1950-1959 (Top 5)",
+      "rows": 2007,
+      "races": 84,
+      "points_scoring_rate": 0.23617339312406577,
+      "top10_rate": 0.4534130543099153,
+      "mean_field_size": 23.892857142857142
+    },
+    {
+      "era": "1960-2002 (Top 6)",
+      "rows": 15782,
+      "races": 613,
+      "points_scoring_rate": 0.23216322392599165,
+      "top10_rate": 0.38848054745913063,
+      "mean_field_size": 25.745513866231647
+    },
+    {
+      "era": "2003-2009 (Top 8)",
+      "rows": 2534,
+      "races": 123,
+      "points_scoring_rate": 0.38752959747434884,
+      "top10_rate": 0.48539857932123126,
+      "mean_field_size": 20.601626016260163
+    },
+    {
+      "era": "2010-2024 (Top 10)",
+      "rows": 6436,
+      "races": 305,
+      "points_scoring_rate": 0.47389683032939717,
+      "top10_rate": 0.47389683032939717,
+      "mean_field_size": 21.101639344262296
+    }
+  ],
+  "season_summary": [
+    {
+      "year": 2010,
+      "races": 19,
+      "entries": 456,
+      "mean_field_size": 24.0,
+      "top10_rate": 0.4166666666666667,
+      "dnf_rate": 0.25877192982456143,
+      "pit_lane_starts": 0,
+      "grid10_clean_acc": 0.7719298245614035
+    },
+    {
+      "year": 2011,
+      "races": 19,
+      "entries": 456,
+      "mean_field_size": 24.0,
+      "top10_rate": 0.4166666666666667,
+      "dnf_rate": 0.17982456140350878,
+      "pit_lane_starts": 3,
+      "grid10_clean_acc": 0.7894736842105263
+    },
+    {
+      "year": 2012,
+      "races": 20,
+      "entries": 480,
+      "mean_field_size": 24.0,
+      "top10_rate": 0.4166666666666667,
+      "dnf_rate": 0.18958333333333333,
+      "pit_lane_starts": 3,
+      "grid10_clean_acc": 0.7333333333333333
+    },
+    {
+      "year": 2013,
+      "races": 19,
+      "entries": 418,
+      "mean_field_size": 22.0,
+      "top10_rate": 0.45454545454545453,
+      "dnf_rate": 0.15311004784688995,
+      "pit_lane_starts": 0,
+      "grid10_clean_acc": 0.8133971291866029
+    },
+    {
+      "year": 2014,
+      "races": 19,
+      "entries": 407,
+      "mean_field_size": 21.42105263157895,
+      "top10_rate": 0.4668304668304668,
+      "dnf_rate": 0.2113022113022113,
+      "pit_lane_starts": 0,
+      "grid10_clean_acc": 0.773955773955774
+    },
+    {
+      "year": 2015,
+      "races": 19,
+      "entries": 378,
+      "mean_field_size": 19.894736842105264,
+      "top10_rate": 0.5026455026455027,
+      "dnf_rate": 0.21428571428571427,
+      "pit_lane_starts": 3,
+      "grid10_clean_acc": 0.7513227513227513
+    },
+    {
+      "year": 2016,
+      "races": 21,
+      "entries": 462,
+      "mean_field_size": 22.0,
+      "top10_rate": 0.45454545454545453,
+      "dnf_rate": 0.18181818181818182,
+      "pit_lane_starts": 4,
+      "grid10_clean_acc": 0.8203463203463204
+    },
+    {
+      "year": 2017,
+      "races": 20,
+      "entries": 400,
+      "mean_field_size": 20.0,
+      "top10_rate": 0.5,
+      "dnf_rate": 0.2375,
+      "pit_lane_starts": 2,
+      "grid10_clean_acc": 0.7475
+    },
+    {
+      "year": 2018,
+      "races": 21,
+      "entries": 420,
+      "mean_field_size": 20.0,
+      "top10_rate": 0.5,
+      "dnf_rate": 0.20238095238095238,
+      "pit_lane_starts": 1,
+      "grid10_clean_acc": 0.7428571428571429
+    },
+    {
+      "year": 2019,
+      "races": 21,
+      "entries": 420,
+      "mean_field_size": 20.0,
+      "top10_rate": 0.5,
+      "dnf_rate": 0.14285714285714285,
+      "pit_lane_starts": 12,
+      "grid10_clean_acc": 0.7428571428571429
+    },
+    {
+      "year": 2020,
+      "races": 17,
+      "entries": 340,
+      "mean_field_size": 20.0,
+      "top10_rate": 0.5,
+      "dnf_rate": 0.1676470588235294,
+      "pit_lane_starts": 5,
+      "grid10_clean_acc": 0.7470588235294118
+    },
+    {
+      "year": 2021,
+      "races": 22,
+      "entries": 440,
+      "mean_field_size": 20.0,
+      "top10_rate": 0.5,
+      "dnf_rate": 0.1340909090909091,
+      "pit_lane_starts": 12,
+      "grid10_clean_acc": 0.7795454545454545
+    },
+    {
+      "year": 2022,
+      "races": 22,
+      "entries": 440,
+      "mean_field_size": 20.0,
+      "top10_rate": 0.5,
+      "dnf_rate": 0.16818181818181818,
+      "pit_lane_starts": 11,
+      "grid10_clean_acc": 0.7318181818181818
+    },
+    {
+      "year": 2023,
+      "races": 22,
+      "entries": 440,
+      "mean_field_size": 20.0,
+      "top10_rate": 0.5,
+      "dnf_rate": 0.15,
+      "pit_lane_starts": 18,
+      "grid10_clean_acc": 0.7386363636363636
+    },
+    {
+      "year": 2024,
+      "races": 24,
+      "entries": 479,
+      "mean_field_size": 19.958333333333332,
+      "top10_rate": 0.5010438413361169,
+      "dnf_rate": 0.1127348643006263,
+      "pit_lane_starts": 11,
+      "grid10_clean_acc": 0.837160751565762
+    }
+  ]
+}
