@@ -79,3 +79,14 @@ machine_learning_project_guide.md
 *.fls
 *.fdb_latexmk
 *.synctex.gz
+
+# Follow-up #2 & Final Delivery (kept locally, excluded from git)
+notebooks/02_followup2_model_interpret.ipynb
+src/models.py
+src/evaluation.py
+reports/followup2/
+reports/figures/followup2/
+reports/metrics/followup2_*
+reports/final_presentation.*
+reports/final_report.*
+reports/autoevaluation_template.md
