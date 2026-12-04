@@ -41,7 +41,6 @@ We formulate Formula 1 points-finish prediction (`top10 = (positionOrder <= 10)`
 │   ├── __init__.py
 │   ├── data.py                                     <- Shared domain constants, status taxonomy & lineage mapping
 │   ├── features.py                                 <- Feature group schema (A/B/C) & temporal split constants
-│   ├── eda.py                                      <- Follow-up #1 EDA helper functions
 │   └── utils.py                                    <- Shared paths & matplotlib plot styling
 ├── tests/
 │   └── test_pipeline.py                            <- Pipeline & leakage-free validation tests
