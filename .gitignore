@@ -87,3 +87,4 @@ reports/final_presentation.html
 run_all.py
 data/processed/*
 !data/processed/*.csv
+AGENT.md
