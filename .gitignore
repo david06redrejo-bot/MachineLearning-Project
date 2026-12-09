@@ -77,7 +77,6 @@ machine_learning_project_guide.md
 
 # Follow-up #2, Final Delivery, Reports & Models (kept locally, excluded from git)
 notebooks/01_followup1_obtain_scrub_explore_explained.md
-notebooks/02_followup2_model_interpret.ipynb
 src/models.py
 src/evaluation.py
 reports/
