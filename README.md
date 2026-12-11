@@ -23,7 +23,7 @@ We formulate Formula 1 points-finish prediction (`top10 = (positionOrder <= 10)`
   * **Train:** 2010–2016 (7 seasons).
   * **Validation:** 2017–2021 (5 seasons).
   * **Held-Out Test:** 2022–2024 Ground-Effect era (3 seasons, $n = 1{,}359$).
-* **Strong Domain Baseline:** Scrubbed `1 <= grid <= 10` heuristic (~77% accuracy), evaluated alongside Majority Dummy and Single-Feature Grid Logistic baselines.
+* **Strong Domain Baseline:** Scrubbed `1 <= grid <= 10` heuristic (`77.12%` Held-Out Test accuracy) — evaluated against Regularized Logistic Regression (`L2` / `L1`) and Linear SVM (`Platt`).
 
 ---
 
@@ -36,7 +36,11 @@ We formulate Formula 1 points-finish prediction (`top10 = (positionOrder <= 10)`
 │   └── processed/
 │       └── f1_modeling_2010_2024.csv               <- Scrubbed 2010–2024 pre-race modeling dataset
 ├── notebooks/
-│   └── 01_followup1_obtain_scrub_explore.ipynb     <- DELIVERY 1 (Follow-up #1 — Dec 4): Obtain, Scrub, Features, EDA
+│   ├── 01_followup1_obtain_scrub_explore.ipynb     <- DELIVERY 1 (Follow-up #1 — Dec 4): Obtain, Scrub, Features, EDA
+│   └── 02_followup2_model_interpret.ipynb          <- DELIVERY 2 (Follow-up #2 — Dec 11): Model, Ablation & Interpret
+├── reports/
+│   ├── final_report.pdf                            <- Final Project Report (2026-12-16)
+│   └── final_presentation.pdf                      <- Final Presentation Slides (2026-12-18)
 ├── src/
 │   ├── __init__.py
 │   ├── data.py                                     <- Shared domain constants, status taxonomy & lineage mapping
@@ -48,7 +52,7 @@ We formulate Formula 1 points-finish prediction (`top10 = (positionOrder <= 10)`
 └── README.md
 ```
 
-> **Delivery Status:** Follow-up #1 (**Obtain → Scrub → Explore**) is complete. **Follow-up #2 (Model → iNterpret, Dec 11)** is currently pending.
+> **Delivery Status:** Follow-up #1 (**Obtain → Scrub → Explore**), Follow-up #2 (**Model → iNterpret**), `reports/final_report.pdf`, and `reports/final_presentation.pdf` are complete. On the held-out Ground-Effect Test seasons (2022–2024, $n = 1{,}359$), **Linear SVM (`C=0.0005`, Platt)** achieves **79.91% accuracy / 0.8724 ROC-AUC**, **Logistic Regression (`L1`, `C=0.01`)** achieves **79.84% accuracy / 0.8728 ROC-AUC** (`10/26` features retained), and **Logistic Regression (`L2`, `C=0.005`)** achieves **79.84% accuracy / 0.8719 ROC-AUC** — beating the scrubbed `grid <= 10` baseline (**77.12% accuracy / 0.7712 ROC-AUC**) by **+2.72 to +2.80 pp** accuracy (**+0.1007 to +0.1016 ROC-AUC**).
 
 ---
 
@@ -63,9 +67,9 @@ pip install -r requirements.txt
 python -m ipykernel install --user --name=ml-f1-project --display-name "Python 3 (.venv F1 ML)"
 ```
 
-### 2. Run Follow-up #1 Notebook & Tests
-* Open and run `notebooks/01_followup1_obtain_scrub_explore.ipynb` in Jupyter / VS Code.
+### 2. Run Notebooks & Tests
+* Open and run `notebooks/01_followup1_obtain_scrub_explore.ipynb` followed by `notebooks/02_followup2_model_interpret.ipynb` in Jupyter / VS Code.
 * Run the test suite:
 ```powershell
-pytest tests/test_pipeline.py
+python -m unittest tests/test_pipeline.py -v
 ```

@@ -79,9 +79,10 @@ machine_learning_project_guide.md
 notebooks/01_followup1_obtain_scrub_explore_explained.md
 src/models.py
 src/evaluation.py
-reports/
+reports/*
+!reports/final_report.pdf
+!reports/final_presentation.pdf
 models/
-reports/final_presentation.pdf
 reports/final_presentation.html
 run_all.py
 data/processed/*
