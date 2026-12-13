@@ -82,6 +82,9 @@ src/evaluation.py
 reports/*
 !reports/final_report.pdf
 !reports/final_presentation.pdf
+!reports/presentation_guide.md
+!reports/slides/
+!reports/slides/*.png
 models/
 reports/final_presentation.html
 run_all.py
