@@ -1,0 +1,2 @@
+Doubts:
+1- How it predicts each race: when it has a race from 2024, it has not been trained on last races (they are part of test too), so how does it work?
