@@ -11,6 +11,7 @@ DATA_RAW_DIR: Path = DATA_DIR / "raw"
 DATA_PROCESSED_DIR: Path = DATA_DIR / "processed"
 REPORTS_DIR: Path = PROJECT_ROOT / "reports"
 FIGURES_F1_DIR: Path = REPORTS_DIR / "figures" / "followup1"
+RANDOM_STATE: int = 42
 
 # Okabe-Ito colorblind-safe publication palette
 PALETTE: dict[str, str] = {
