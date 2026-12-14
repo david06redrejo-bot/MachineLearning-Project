@@ -23,7 +23,7 @@ We formulate Formula 1 points-finish prediction (`top10 = (positionOrder <= 10)`
   * **Train:** 2010–2016 (7 seasons, $n = 3{,}057$).
   * **Validation:** 2017–2021 (5 seasons, $n = 2{,}020$).
   * **Held-Out Test:** 2022–2024 Ground-Effect era (3 seasons, $n = 1{,}359$).
-* **Strong Domain Baseline & Syllabus Linear Models:** Scrubbed `1 <= grid <= 10` heuristic (`77.12%` Held-Out Test accuracy; continuous `-grid_clean` `0.8316` ROC-AUC) — evaluated against Regularized Logistic Regression (`L2` / `L1`, Lectures 3–4, calibrated probabilities) and Linear SVM (`SVC(kernel="linear")`, Lecture 8 standard hinge loss evaluated via `decision_function`; no Platt scaling or SVM probability/Log-Loss claims).
+* **Strong Domain Baseline & Syllabus Linear Models:** Scrubbed `1 <= grid <= 10` heuristic (`77.12%` Held-Out Test accuracy; continuous `-grid_clean` `0.8316` ROC-AUC) — evaluated against Regularized Logistic Regression (`L2` / `L1`, Lectures 3–4, calibrated probabilities) and Linear SVM (`SVC(kernel="linear")`, Lecture 8 standard hinge loss evaluated via `decision_function`; margin-based, no SVM probability/Log-Loss claims).
 
 ---
 
