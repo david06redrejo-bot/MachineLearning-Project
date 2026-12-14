@@ -10,26 +10,39 @@ import unittest
 
 import pandas as pd
 
-from src.data import FORBIDDEN_INRACE_COLUMNS
+from src.data import FORBIDDEN_INRACE_COLUMNS, load_raw_tables
 from src.features import (
     ALL_FEATURES,
     FEATURE_GROUPS,
     TEST_START_YEAR,
     TRAIN_END_YEAR,
+    build_modeling_dataset,
+    run_adversarial_leakage_audit,
 )
 from src.utils import DATA_PROCESSED_DIR
 
 
 class TestF1PipelineIntegrity(unittest.TestCase):
-    """Data-hygiene and schema regression tests on the processed CSV."""
+    """Data-hygiene, schema, and adversarial leakage-invariance tests."""
 
     @classmethod
     def setUpClass(cls) -> None:
         cls.csv_path = DATA_PROCESSED_DIR / "f1_modeling_2010_2024.csv"
         cls.mod_df = pd.read_csv(cls.csv_path)
+        cls.raw_tables = load_raw_tables()
+        cls.rebuilt_df = build_modeling_dataset(cls.raw_tables)
+        cls.leakage_audit = run_adversarial_leakage_audit(cls.raw_tables, orig_df=cls.rebuilt_df)
 
     def test_processed_csv_exists(self) -> None:
         self.assertTrue(self.csv_path.exists())
+        self.assertEqual(len(self.mod_df), len(self.rebuilt_df))
+        for col in ALL_FEATURES:
+            a = self.mod_df[col].to_numpy(dtype=float)
+            b = self.rebuilt_df[col].to_numpy(dtype=float)
+            self.assertTrue((pd.isna(a) == pd.isna(b)).all(), f"NaN mismatch in {col}")
+            mask = ~pd.isna(a)
+            if mask.any():
+                self.assertLess(float(abs(a[mask] - b[mask]).max()), 1e-12, f"Value drift in {col}")
 
     def test_period_and_target_balance(self) -> None:
         self.assertEqual(int(self.mod_df["year"].min()), 2010)
@@ -59,6 +72,14 @@ class TestF1PipelineIntegrity(unittest.TestCase):
         self.assertLess(int(dev_df["year"].max()), int(test_df["year"].min()))
         self.assertEqual(int(dev_df["year"].max()), TRAIN_END_YEAR)
         self.assertEqual(int(test_df["year"].min()), TEST_START_YEAR)
+
+    def test_adversarial_future_mutation_invariance(self) -> None:
+        """Mutating future races (2022-2024 and late 2023-2024) leaves all earlier features identical."""
+        self.assertEqual(self.leakage_audit["future_mutation_max_abs_diff"], 0.0)
+
+    def test_adversarial_same_race_mutation_invariance(self) -> None:
+        """Mutating same-race post-qualifying results (both cars/team) leaves race-t features identical."""
+        self.assertEqual(self.leakage_audit["same_race_mutation_max_abs_diff"], 0.0)
 
 
 if __name__ == "__main__":

@@ -124,3 +124,49 @@ DNS_DNQ_DSQ_STATUSES: frozenset[str] = frozenset(
         "Physical",
     }
 )
+
+
+def parse_lap_time_to_ms(value: object) -> float:
+    """Parse an Ergast qualifying lap time string ('M:SS.mmm' or 'SS.mmm') to milliseconds."""
+    import numpy as np
+    import pandas as pd
+
+    if pd.isna(value):
+        return float(np.nan)
+    text = str(value).strip()
+    if not text or text == "\\N":
+        return float(np.nan)
+    if ":" in text:
+        mins, secs = text.split(":", maxsplit=1)
+        return (int(mins) * 60.0 + float(secs)) * 1000.0
+    return float(text) * 1000.0
+
+
+def classify_status(status_text: object) -> str:
+    """Map an Ergast finish status string into finished / incident_dnf / dns_dnq_dsq / mechanical_dnf."""
+    import pandas as pd
+
+    if pd.isna(status_text):
+        return "other"
+    s = str(status_text).strip()
+    if s == "Finished" or (s.startswith("+") and (s.endswith("Lap") or s.endswith("Laps"))):
+        return "finished"
+    if s in INCIDENT_STATUSES:
+        return "incident_dnf"
+    if s in DNS_DNQ_DSQ_STATUSES:
+        return "dns_dnq_dsq"
+    return "mechanical_dnf"
+
+
+def load_raw_tables(raw_dir=None) -> dict:
+    """Load the 12 core Ergast relational CSV tables, decoding '\\N' tokens as NaN."""
+    from pathlib import Path
+    import pandas as pd
+    from src.utils import DATA_RAW_DIR
+
+    base = Path(raw_dir) if raw_dir is not None else DATA_RAW_DIR
+    return {
+        fname.replace(".csv", ""): pd.read_csv(base / fname, na_values=["\\N", ""])
+        for fname in REQUIRED_TABLES
+    }
+
